@@ -13,7 +13,7 @@
     <Company>Eldodeldo</Company>
     <Authors>Eldodeldo</Authors>
     <Description>Keeps EldoUI up to date for WoW: Forever</Description>
-    <Copyright>Copyright 2026 Eldodeldo</Copyright>
+    <Copyright>Copyright 2026-2027 Eldodeldo</Copyright>
     <ApplicationIcon>Assets\eldoui.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <PlatformTarget>AnyCPU</PlatformTarget>
