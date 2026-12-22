@@ -26,6 +26,8 @@ namespace EldoUI.Updater.Core
 	public static class AddonInstaller
 	{
 		public const string MainFolder = "EldoUI";
+		/// <summary>Held while EldoUI's folders are swapped or a file in them is written, so the two never mix.</summary>
+		public static readonly object FolderLock = new object();
 		static readonly Regex FolderName = new Regex(@"\AEldoUI(?:_[A-Za-z0-9]+)*\z", RegexOptions.CultureInvariant);
 		const long MaxUnpackedBytes = 512L * 1024 * 1024;
 		const int MaxEntries = 50000;

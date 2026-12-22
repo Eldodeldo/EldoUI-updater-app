@@ -9,8 +9,10 @@ Thanks for helping with the EldoUI Updater.
 - **Texts:** every player text exists in English and Danish (`src/EldoUI.Updater/Strings.cs`).
 - **Changelog:** add a line in plain player language under the new version in `CHANGELOG.md`.
 
-The updater only talks to GitHub, installs only files with a matching published checksum, and touches only
-EldoUI's own folders, the explicitly enabled companion packages' scoped folders, and the addon folders (and, when
+The updater only talks to GitHub, to the version APIs of WoWInterface and TukUI for addons the player added from
+there, and to two addresses at Wago when the player turned aura updates on. It installs only files with a
+matching published checksum; aura updates are data that EldoUI shows and the player accepts in the game, written
+so that they cannot run as code, and never an addon or a program. It touches only EldoUI's own folders, the explicitly enabled companion packages' scoped folders, and the addon folders (and, when
 the box is ticked, their own saved settings) that the player confirmed to uninstall. EldoUI's own folders are
 never uninstalled. Changes must keep all of this.
 

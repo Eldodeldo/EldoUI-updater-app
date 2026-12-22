@@ -27,6 +27,8 @@ namespace EldoUI.Updater.Core
 		public HashSet<string> Reinstall = new HashSet<string>();
 		/// <summary>AddOns folders the player chose not to see in the installed list.</summary>
 		public HashSet<string> IgnoredFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		/// <summary>Ask Wago for newer versions of the auras in EldoUI's list. Off until the player turns it on.</summary>
+		public bool AuraUpdates;
 		/// <summary>Keep the updater itself up to date.</summary>
 		public bool SelfUpdate = true;
 		/// <summary>"auto" follows Windows, or "en" / "da".</summary>
@@ -81,6 +83,7 @@ namespace EldoUI.Updater.Core
 				s.PreRelease = Ids(o, "preRelease");
 				s.Adopted = Ids(o, "adopted");
 				s.IgnoredFolders = new HashSet<string>((o.Arr("ignoredFolders") ?? new List<object>()).OfType<string>(), StringComparer.OrdinalIgnoreCase);
+				s.AuraUpdates = o.Bool("auraUpdates");
 				s.SelfUpdate = o.Bool("selfUpdate", true);
 				s.Language = o.Str("language") ?? "auto";
 				s.AnnouncedVersion = o.Str("announcedVersion") ?? "";
@@ -114,6 +117,7 @@ namespace EldoUI.Updater.Core
 				{ "preRelease", PreRelease.OrderBy(x => x, StringComparer.Ordinal).ToList() },
 				{ "adopted", Adopted.OrderBy(x => x, StringComparer.Ordinal).ToList() },
 				{ "ignoredFolders", IgnoredFolders.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList() },
+				{ "auraUpdates", AuraUpdates },
 				{ "selfUpdate", SelfUpdate },
 				{ "language", Language ?? "auto" },
 				{ "installedFolders", InstalledFolders ?? new List<string>() },

@@ -23,6 +23,9 @@ namespace EldoUI.Updater
 		public bool Busy;
 		public bool Autostart;
 		public bool AutoInstall;
+		public bool AuraUpdates;
+		/// <summary>The line under the aura updates choice.</summary>
+		public string AuraStatus;
 		public string ExtraStatus;
 		/// <summary>A newer version of the updater itself, when it installs by itself, and whether it is installing now.</summary>
 		public string AppNew;
@@ -34,13 +37,13 @@ namespace EldoUI.Updater
 	sealed class MainForm : Form
 	{
 		public event Action CheckClicked, UpdateClicked, ChooseFolderClicked, OpenAddOnsClicked, AppUpdateClicked, AppCheckClicked, ExtrasClicked;
-		public event Action<bool> AutostartChanged, AutoInstallChanged;
+		public event Action<bool> AutostartChanged, AutoInstallChanged, AuraUpdatesChanged;
 		public bool AllowClose;
 
 		readonly Image _logo;
-		readonly Label _status, _installed, _latest, _folder, _checked, _app, _footer;
+		readonly Label _status, _installed, _latest, _folder, _checked, _app, _auraStatus, _footer;
 		readonly Label[] _labels = new Label[5];
-		readonly ECheck _autostart, _autoInstall;
+		readonly ECheck _autostart, _autoInstall, _auras;
 		readonly EButton _extras, _appUpdate;
 		readonly EButton _primary, _chooseFolder, _openAddOns;
 		readonly Font _head, _tag, _body, _small, _link;
@@ -65,7 +68,7 @@ namespace EldoUI.Updater
 			FormBorderStyle = FormBorderStyle.FixedSingle;
 			MaximizeBox = false;
 			StartPosition = FormStartPosition.CenterScreen;
-			ClientSize = new Size(470, 482);
+			ClientSize = new Size(470, 534);
 			BackColor = Theme.Panel;
 			ForeColor = Theme.Text;
 			Font = _body;
@@ -105,13 +108,19 @@ namespace EldoUI.Updater
 			_autoInstall.CheckedChanged += (s, e) => { if (!_rendering && AutoInstallChanged != null) AutoInstallChanged(_autoInstall.Checked); };
 			Controls.Add(_autostart);
 			Controls.Add(_autoInstall);
-			_extras = new EButton { Location = new Point(22, 360), Size = new Size(428, 28) };
+			// Off until the player turns it on; the line below says what Wago then sees, and later what was found.
+			_auras = new ECheck { Location = new Point(22, 360), Size = new Size(428, 26) };
+			_auras.CheckedChanged += (s, e) => { if (!_rendering && AuraUpdatesChanged != null) AuraUpdatesChanged(_auras.Checked); };
+			Controls.Add(_auras);
+			_auraStatus = new Label { Location = new Point(44, 386), Size = new Size(406, 18), ForeColor = Theme.Muted, Font = _small, AutoEllipsis = true };
+			Controls.Add(_auraStatus);
+			_extras = new EButton { Location = new Point(22, 412), Size = new Size(428, 28) };
 			_extras.Click += (sender, args) => ExtrasClicked?.Invoke();
 			Controls.Add(_extras);
 
-			_primary = new EButton { Primary = true, Location = new Point(22, 404), Size = new Size(156, 36) };
-			_chooseFolder = new EButton { Location = new Point(188, 404), Size = new Size(136, 36) };
-			_openAddOns = new EButton { Location = new Point(334, 404), Size = new Size(116, 36) };
+			_primary = new EButton { Primary = true, Location = new Point(22, 456), Size = new Size(156, 36) };
+			_chooseFolder = new EButton { Location = new Point(188, 456), Size = new Size(136, 36) };
+			_openAddOns = new EButton { Location = new Point(334, 456), Size = new Size(116, 36) };
 			_primary.Click += (s, e) => OnPrimary();
 			_chooseFolder.Click += (s, e) => { if (ChooseFolderClicked != null) ChooseFolderClicked(); };
 			_openAddOns.Click += (s, e) => { if (OpenAddOnsClicked != null) OpenAddOnsClicked(); };
@@ -119,7 +128,7 @@ namespace EldoUI.Updater
 			Controls.Add(_chooseFolder);
 			Controls.Add(_openAddOns);
 
-			_footer = new Label { Location = new Point(40, 452), Size = new Size(390, 20), ForeColor = Theme.Muted, Font = _small, TextAlign = ContentAlignment.MiddleCenter };
+			_footer = new Label { Location = new Point(40, 504), Size = new Size(390, 20), ForeColor = Theme.Muted, Font = _small, TextAlign = ContentAlignment.MiddleCenter };
 			Controls.Add(_footer);
 
 			AcceptButton = _primary;
@@ -180,6 +189,7 @@ namespace EldoUI.Updater
 			foreach (var l in _labels) l.Text = T.S((string)l.Tag);
 			_autostart.Text = T.S("check.autostart");
 			_autoInstall.Text = T.S("check.auto");
+			_auras.Text = T.S("check.auras");
 			_extras.Text = T.S("check.extras");
 			_chooseFolder.Text = T.S("btn.folder");
 			_openAddOns.Text = T.S("btn.addons");
@@ -210,6 +220,10 @@ namespace EldoUI.Updater
 				_appUpdate.Text = T.S(s.AppChecking ? "btn.app_checking" : s.AppNew == null ? "btn.app_check" : "btn.update");
 				_autostart.Checked = s.Autostart;
 				_autoInstall.Checked = s.AutoInstall;
+				_auras.Checked = s.AuraUpdates;
+				_auraStatus.Text = s.AuraStatus ?? AuraText.Status(s.AuraUpdates, false, null);
+				_tips.SetToolTip(_auras, T.S("auras.hint"));
+				_tips.SetToolTip(_auraStatus, T.S("auras.hint"));
 				_extras.Enabled = !s.Busy;
 				_tips.SetToolTip(_extras, s.ExtraStatus ?? T.S("extras.hint"));
 				_primary.Text = T.S(s.Action == MainAction.ChooseFolder ? "btn.folder"

@@ -27,6 +27,9 @@ namespace EldoUI.Updater
 		public bool Busy;
 		public bool Autostart;
 		public bool AutoInstall;
+		public bool AuraUpdates;
+		/// <summary>The line under the aura updates choice.</summary>
+		public string AuraStatus;
 		public string ExtraStatus;
 		public string AppNew;
 		public DateTime? AppAt;
@@ -60,15 +63,15 @@ namespace EldoUI.Updater
 	sealed class MainWindow : Window
 	{
 		public event Action CheckClicked, UpdateClicked, ChooseFolderClicked, OpenAddOnsClicked, AppUpdateClicked, AppCheckClicked, ExtrasClicked, LinuxSetupClicked;
-		public event Action<bool> AutostartChanged, AutoInstallChanged;
+		public event Action<bool> AutostartChanged, AutoInstallChanged, AuraUpdatesChanged;
 		public bool AllowClose;
 
-		readonly Canvas _canvas = new Canvas { Width = 470, Height = 482 };
-		readonly TextBlock _title, _tagline, _status, _footer;
+		readonly Canvas _canvas = new Canvas { Width = 470, Height = 534 };
+		readonly TextBlock _title, _tagline, _status, _auraStatus, _footer;
 		readonly TextBlock[] _labels = new TextBlock[5];
 		readonly TextBlock _installed, _latest, _folder, _checked, _app;
 		readonly Ellipse _dot, _halo;
-		readonly CheckBox _autostart, _autoInstall;
+		readonly CheckBox _autostart, _autoInstall, _auras;
 		readonly Button _extras, _linuxSetup, _appUpdate;
 		readonly Button _primary, _chooseFolder, _openAddOns;
 		ViewState _state = new ViewState();
@@ -78,7 +81,7 @@ namespace EldoUI.Updater
 		{
 			Title = "EldoUI Updater";
 			Width = 470;
-			Height = 482;
+			Height = 534;
 			CanResize = false;
 			WindowStartupLocation = WindowStartupLocation.CenterScreen;
 			Background = Palette.B(Palette.Panel);
@@ -154,14 +157,20 @@ namespace EldoUI.Updater
 			_autoInstall.IsCheckedChanged += (s, e) => { if (!_rendering && AutoInstallChanged != null) AutoInstallChanged(_autoInstall.IsChecked == true); };
 			Place(_autostart, 18, 302);
 			Place(_autoInstall, 18, 330);
+			// Off until the player turns it on; the line below says what Wago then sees, and later what was found.
+			_auras = Check();
+			_auras.IsCheckedChanged += (s, e) => { if (!_rendering && AuraUpdatesChanged != null) AuraUpdatesChanged(_auras.IsChecked == true); };
+			Place(_auras, 18, 358);
+			_auraStatus = new TextBlock { Width = 402, FontSize = 11, Foreground = Palette.B(Palette.Muted), TextTrimming = TextTrimming.CharacterEllipsis };
+			Place(_auraStatus, 46, 387);
 			_extras = MakeButton(211, false);
 			_extras.Height = 28;
 			_extras.Click += (sender, args) => ExtrasClicked?.Invoke();
-			Place(_extras, 18, 358);
+			Place(_extras, 18, 410);
 			_linuxSetup = MakeButton(211, false);
 			_linuxSetup.Height = 28;
 			_linuxSetup.Click += (sender, args) => LinuxSetupClicked?.Invoke();
-			Place(_linuxSetup, 235, 358);
+			Place(_linuxSetup, 235, 410);
 
 			// Actions: one gold main button, two quiet ones.
 			_primary = MakeButton(156, true);
@@ -170,12 +179,12 @@ namespace EldoUI.Updater
 			_primary.Click += (s, e) => OnPrimary();
 			_chooseFolder.Click += (s, e) => ChooseFolderClicked?.Invoke();
 			_openAddOns.Click += (s, e) => OpenAddOnsClicked?.Invoke();
-			Place(_primary, 22, 404);
-			Place(_chooseFolder, 188, 404);
-			Place(_openAddOns, 334, 404);
+			Place(_primary, 22, 456);
+			Place(_chooseFolder, 188, 456);
+			Place(_openAddOns, 334, 456);
 
 			_footer = new TextBlock { Width = 390, FontSize = 11, TextAlignment = TextAlignment.Center, Foreground = Palette.B(Palette.Muted) };
-			Place(_footer, 40, 454);
+			Place(_footer, 40, 506);
 			Ornaments();
 
 			Content = _canvas;
@@ -199,8 +208,8 @@ namespace EldoUI.Updater
 		void Ornaments()
 		{
 			var pen = Palette.B(Color.FromArgb(200, Palette.Ornament.R, Palette.Ornament.G, Palette.Ornament.B));
-			Place(new Path { Data = Geometry.Parse("M 0,0 L 0,13 A 5,5 0 0 0 5,18 L 18,18"), Stroke = pen, StrokeThickness = 1 }, 8, 456);
-			Place(new Path { Data = Geometry.Parse("M 18,0 L 18,13 A 5,5 0 0 1 13,18 L 0,18"), Stroke = pen, StrokeThickness = 1 }, 444, 456);
+			Place(new Path { Data = Geometry.Parse("M 0,0 L 0,13 A 5,5 0 0 0 5,18 L 18,18"), Stroke = pen, StrokeThickness = 1 }, 8, 508);
+			Place(new Path { Data = Geometry.Parse("M 18,0 L 18,13 A 5,5 0 0 1 13,18 L 0,18"), Stroke = pen, StrokeThickness = 1 }, 444, 508);
 		}
 
 		static CheckBox Check()
@@ -290,6 +299,7 @@ namespace EldoUI.Updater
 			foreach (var l in _labels) l.Text = T.S((string)l.Tag);
 			_autostart.Content = T.S("check.autostart");
 			_autoInstall.Content = T.S("check.auto");
+			_auras.Content = T.S("check.auras");
 			_extras.Content = T.S("check.extras");
 			_linuxSetup.Content = T.S("lf.button");
 			_chooseFolder.Content = T.S("btn.folder");
@@ -321,6 +331,10 @@ namespace EldoUI.Updater
 				_appUpdate.Content = T.S(s.AppChecking ? "btn.app_checking" : s.AppNew == null ? "btn.app_check" : "btn.update");
 				_autostart.IsChecked = s.Autostart;
 				_autoInstall.IsChecked = s.AutoInstall;
+				_auras.IsChecked = s.AuraUpdates;
+				_auraStatus.Text = s.AuraStatus ?? AuraText.Status(s.AuraUpdates, false, null);
+				ToolTip.SetTip(_auras, T.S("auras.hint"));
+				ToolTip.SetTip(_auraStatus, T.S("auras.hint"));
 				_extras.IsEnabled = !s.Busy;
 				ToolTip.SetTip(_extras, s.ExtraStatus ?? T.S("extras.hint"));
 				ToolTip.SetTip(_linuxSetup, T.S("lf.hint"));

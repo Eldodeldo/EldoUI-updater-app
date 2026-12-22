@@ -22,13 +22,14 @@ namespace EldoUI.Updater
 		readonly Settings _settings;
 		readonly Web _web;
 		readonly UpdateEngine _engine;
+		readonly AuraUpdates _auras;
 		readonly NotifyIcon _tray;
 		readonly ContextMenuStrip _menu;
 		readonly MainForm _form;
 		readonly AddonsForm _addons;
-		readonly System.Windows.Forms.Timer _timer;
+		readonly System.Windows.Forms.Timer _timer, _auraTimer;
 		readonly SynchronizationContext _ui;
-		readonly ToolStripMenuItem _miStatus, _miAuto, _miStartup, _miLangAuto, _miLangEn, _miLangDa, _miNotes;
+		readonly ToolStripMenuItem _miStatus, _miAuto, _miAuras, _miStartup, _miLangAuto, _miLangEn, _miLangDa, _miNotes;
 		readonly ToolStripMenuItem _miOpen, _miCheck, _miSelf, _miAppCheck, _miFolder, _miAddOns, _miLang, _miSite, _miExit;
 		readonly CancellationTokenSource _quit = new CancellationTokenSource();
 		ViewState _view = new ViewState();
@@ -54,6 +55,7 @@ namespace EldoUI.Updater
 			T.Use(_settings.Language);
 			_web = new Web("EldoUI-Updater/" + Setup.Version + " (+https://github.com/Eldodeldo/EldoUI-updater-app)");
 			_engine = new UpdateEngine(_web, Setup.TempDir, Log.Write);
+			_auras = new AuraUpdates(_web, Path.Combine(Path.GetDirectoryName(Setup.SettingsPath), "aura-updates.json"), Log.Write);
 			Setup.CleanUpOld();
 
 			var icon = Assets.Icon();
@@ -65,6 +67,7 @@ namespace EldoUI.Updater
 			_form.AutostartChanged += on => SetAutostart(on);
 			_form.AutoInstallChanged += on => SetAutoInstall(on);
 
+			_form.AuraUpdatesChanged += SetAuraUpdates;
 			_form.ExtrasClicked += ShowAddons;
 			_addons = new AddonsForm(Assets.Icon(false));
 			_addons.ActionRequested += OnAddonAction;
@@ -92,6 +95,7 @@ namespace EldoUI.Updater
 			_miFolder = new ToolStripMenuItem("", null, (s, e) => ChooseFolder());
 			_miAddOns = new ToolStripMenuItem("", null, (s, e) => OpenAddOns());
 			_miAuto = new ToolStripMenuItem("", null, (s, e) => SetAutoInstall(!_settings.AutoInstall));
+			_miAuras = new ToolStripMenuItem("", null, (s, e) => SetAuraUpdates(!_settings.AuraUpdates));
 			_miStartup = new ToolStripMenuItem("", null, (s, e) => SetAutostart(!Setup.Autostart));
 			_miLangAuto = new ToolStripMenuItem("", null, (s, e) => SetLanguage("auto"));
 			_miLangEn = new ToolStripMenuItem("English", null, (s, e) => SetLanguage("en"));
@@ -107,7 +111,7 @@ namespace EldoUI.Updater
 				_miStatus, new ToolStripSeparator(),
 				_miOpen, _miCheck, _miSelf, _miAppCheck, _miNotes, new ToolStripSeparator(),
 				_miFolder, _miAddOns, new ToolStripSeparator(),
-				_miAuto, _miStartup, _miLang, new ToolStripSeparator(),
+				_miAuto, _miAuras, _miStartup, _miLang, new ToolStripSeparator(),
 				_miSite, _miExit,
 			});
 			_menu.Opening += (s, e) => RefreshMenu();
@@ -123,6 +127,9 @@ namespace EldoUI.Updater
 				else if (Due()) Check(false, false);
 			};
 			_timer.Start();
+			_auraTimer = new System.Windows.Forms.Timer { Interval = 10 * 1000 };
+			_auraTimer.Tick += (s, e) => WatchAuras();
+			_auraTimer.Start();
 			SystemEvents.PowerModeChanged += OnPower;
 
 			ApplyTexts();
@@ -211,6 +218,7 @@ namespace EldoUI.Updater
 			_miFolder.Text = T.S("menu.folder");
 			_miAddOns.Text = T.S("menu.addons");
 			_miAuto.Text = T.S("menu.auto");
+			_miAuras.Text = T.S("check.auras");
 			_miStartup.Text = T.S("menu.startup");
 			_miLang.Text = T.S("menu.language");
 			_miLangAuto.Text = T.S("menu.lang.auto");
@@ -230,6 +238,7 @@ namespace EldoUI.Updater
 			if (_app != null) _miSelf.Text = T.F("menu.self", _app.Version);
 			_miAddOns.Enabled = !string.IsNullOrEmpty(_settings.AddOnsDir);
 			_miAuto.Checked = _settings.AutoInstall;
+			_miAuras.Checked = _settings.AuraUpdates;
 			_miStartup.Checked = Setup.Autostart;
 			_miLangAuto.Checked = _settings.Language == "auto";
 			_miLangEn.Checked = _settings.Language == "en";
@@ -289,6 +298,8 @@ namespace EldoUI.Updater
 			Save();
 			UpdateView(r);
 			Announce(r, user, booting);
+			// Without GitHub there is no network for Wago either; the retry covers both.
+			if (r.Outcome != CheckOutcome.Offline) await CheckAuras();
 			await CheckApp(booting);
 			if (booting && r.Outcome != CheckOutcome.Offline && r.Outcome != CheckOutcome.Failed) _boot.Finish();
 			ShowPending();
@@ -351,6 +362,8 @@ namespace EldoUI.Updater
 				LastCheck = _settings.LastCheck,
 				Autostart = Setup.Autostart,
 				AutoInstall = _settings.AutoInstall,
+				AuraUpdates = _settings.AuraUpdates,
+				AuraStatus = AuraText.Status(_settings.AuraUpdates, _auras.Busy, _auras.Last),
 				AppNew = _app != null ? _app.Version : null,
 				AppAt = _app != null ? (DateTime?)_appAt : null,
 				AppBusy = _appBusy,
@@ -676,6 +689,45 @@ namespace EldoUI.Updater
 			}
 		}
 
+		/// <summary>
+		/// When aura updates are on: asks Wago about the auras in the game's list and leaves newer versions where EldoUI
+		/// shows them. The player installs them in the game.
+		/// </summary>
+		async Task CheckAuras()
+		{
+			if (!_settings.AuraUpdates || _auras.Busy || string.IsNullOrEmpty(_settings.AddOnsDir)) return;
+			AuraResult r;
+			try
+			{
+				var check = _auras.CheckAsync(_settings, _quit.Token);
+				UpdateView(_last);
+				r = await check;
+			}
+			catch (OperationCanceledException)
+			{
+				return;
+			}
+			UpdateView(_last);
+			if (r.Fresh > 0) Toast(T.F("toast.auras.title", r.Updates), T.S("toast.auras.body"), ToolTipIcon.Info, "open");
+		}
+
+		/// <summary>The game saved a new list (at /reload or logout), so its Check now and new auras get an answer soon.</summary>
+		async void WatchAuras()
+		{
+			if (_engine.Busy || !_auras.ListChanged(_settings)) return;
+			await CheckAuras();
+		}
+
+		async void SetAuraUpdates(bool on)
+		{
+			_settings.AuraUpdates = on;
+			Save();
+			UpdateView(_last);
+			if (on) await CheckAuras();
+			// An EldoUI install may hold the folder for a moment, so not on the window's own thread.
+			else await Task.Run(() => _auras.Clear(_settings.AddOnsDir));
+		}
+
 		void SetAutoInstall(bool on)
 		{
 			_settings.AutoInstall = on;
@@ -727,6 +779,7 @@ namespace EldoUI.Updater
 			_quit.Cancel();
 			SystemEvents.PowerModeChanged -= OnPower;
 			_timer.Stop();
+			_auraTimer.Stop();
 			_tray.Visible = false;
 			_tray.Dispose();
 			_form.AllowClose = true;
