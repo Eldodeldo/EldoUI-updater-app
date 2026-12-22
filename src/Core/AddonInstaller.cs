@@ -21,11 +21,15 @@ namespace EldoUI.Updater.Core
 		public string Version;
 		public List<string> Folders = new List<string>();
 		public List<string> Removed = new List<string>();
+		/// <summary>Folders that were not in AddOns before. The game only finds those when it starts, not at /reload.</summary>
+		public List<string> Added = new List<string>();
 	}
 
 	public static class AddonInstaller
 	{
 		public const string MainFolder = "EldoUI";
+		/// <summary>Held while EldoUI's folders are swapped or a file in them is written, so the two never mix.</summary>
+		public static readonly object FolderLock = new object();
 		static readonly Regex FolderName = new Regex(@"\AEldoUI(?:_[A-Za-z0-9]+)*\z", RegexOptions.CultureInvariant);
 		const long MaxUnpackedBytes = 512L * 1024 * 1024;
 		const int MaxEntries = 50000;
@@ -128,6 +132,7 @@ namespace EldoUI.Updater.Core
 					placed.Add(f);
 				}
 				result.Removed = remove.Where(moved.Contains).ToList();
+				result.Added = result.Folders.Where(f => !moved.Contains(f)).ToList();
 				moved.Clear();
 				return result;
 			}

@@ -281,6 +281,25 @@ namespace EldoUI.Updater.Tests
 		}
 
 		[Fact]
+		public void AVersionWithNewFoldersIsANormalUpdateThatNeedsARestart()
+		{
+			Assert.True(Versions.IsNewer("0.8.0000", "0.7.4005"));
+			Assert.True(Versions.IsNewer("0.8.0000", "0.7.9999"));
+			Assert.False(Versions.IsNewer("0.7.4005", "0.8.0000"));
+			using (var t = new TempDir())
+			{
+				string addOns = t.Sub("Interface", "AddOns");
+				var r1 = AddonInstaller.Install(Zips.Make(t.Path, "0.7.4005", "EldoUI"), addOns, null, "0.7.4005");
+				Assert.Equal(new[] { "EldoUI" }, r1.Added);
+				var r2 = AddonInstaller.Install(Zips.Make(t.Path, "0.8.0000", "EldoUI", "EldoUI_Auras", "EldoUI_AuraOptions", "EldoUI_AuraUpdates"), addOns, r1.Folders, "0.8.0000");
+				Assert.Equal("0.8.0000", r2.Version);
+				Assert.Equal(new[] { "EldoUI_AuraOptions", "EldoUI_AuraUpdates", "EldoUI_Auras" }, r2.Added.OrderBy(f => f, StringComparer.Ordinal));
+				var r3 = AddonInstaller.Install(Zips.Make(t.Path, "0.8.0001", "EldoUI", "EldoUI_Auras", "EldoUI_AuraOptions", "EldoUI_AuraUpdates"), addOns, r2.Folders, "0.8.0001");
+				Assert.Empty(r3.Added);
+			}
+		}
+
+		[Fact]
 		public void InstallsUpdatesAndRemovesDroppedFolders()
 		{
 			using (var t = new TempDir())

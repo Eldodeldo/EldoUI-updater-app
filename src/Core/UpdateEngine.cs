@@ -192,7 +192,9 @@ namespace EldoUI.Updater.Core
 			{
 				_log("Downloading " + asset.Name);
 				string sha = await DownloadCheckedAsync(release, asset, zip, MaxAddonZip, ct).ConfigureAwait(false);
-				var result = AddonInstaller.Install(zip, settings.AddOnsDir, settings.InstalledFolders, release.Version);
+				InstallResult result;
+				lock (AddonInstaller.FolderLock)
+					result = AddonInstaller.Install(zip, settings.AddOnsDir, settings.InstalledFolders, release.Version);
 				settings.InstalledFolders = result.Folders.ToList();
 				_log("Installed EldoUI " + (result.Version ?? release.Version) + " (" + string.Join(", ", result.Folders) + "), sha256 " + sha
 					+ (result.Removed.Count > 0 ? "; removed " + string.Join(", ", result.Removed) : ""));

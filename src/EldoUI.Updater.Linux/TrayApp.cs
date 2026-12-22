@@ -23,12 +23,13 @@ namespace EldoUI.Updater
 		readonly Settings _settings;
 		readonly Web _web;
 		readonly UpdateEngine _engine;
+		readonly AuraUpdates _auras;
 		readonly TrayIcon _tray;
 		readonly MainWindow _form;
 		readonly AddonsWindow _addons;
 		SetupWindow _setup;
-		readonly DispatcherTimer _timer;
-		readonly NativeMenuItem _miStatus, _miOpen, _miCheck, _miSelf, _miAppCheck, _miNotes, _miFolder, _miAddOns, _miSetup, _miAuto, _miStartup;
+		readonly DispatcherTimer _timer, _auraTimer;
+		readonly NativeMenuItem _miStatus, _miOpen, _miCheck, _miSelf, _miAppCheck, _miNotes, _miFolder, _miAddOns, _miSetup, _miAuto, _miAuras, _miStartup;
 		readonly NativeMenuItem _miLang, _miLangAuto, _miLangEn, _miLangDa, _miSite, _miExit;
 		readonly NativeMenu _menu;
 		readonly CancellationTokenSource _quit = new CancellationTokenSource();
@@ -57,6 +58,7 @@ namespace EldoUI.Updater
 			LinuxTexts.Use(_settings.Language);
 			_web = new Web("EldoUI-Updater/" + Setup.Version + " (Linux; +https://github.com/Eldodeldo/EldoUI-updater-app)");
 			_engine = new UpdateEngine(_web, Setup.TempDir, Log.Write);
+			_auras = new AuraUpdates(_web, Path.Combine(Path.GetDirectoryName(Setup.SettingsPath), "aura-updates.json"), Log.Write);
 
 			_form = new MainWindow(Assets.Logo());
 			_form.CheckClicked += () => Check(true, false);
@@ -66,6 +68,7 @@ namespace EldoUI.Updater
 			_form.AutostartChanged += SetAutostart;
 			_form.AutoInstallChanged += SetAutoInstall;
 
+			_form.AuraUpdatesChanged += SetAuraUpdates;
 			_form.ExtrasClicked += ShowAddons;
 			_form.LinuxSetupClicked += ShowSetup;
 			_addons = new AddonsWindow(Assets.Logo());
@@ -95,6 +98,8 @@ namespace EldoUI.Updater
 			_miSetup = Item(ShowSetup);
 			_miAuto = Item(() => SetAutoInstall(!_settings.AutoInstall));
 			_miAuto.ToggleType = NativeMenuItemToggleType.CheckBox;
+			_miAuras = Item(() => SetAuraUpdates(!_settings.AuraUpdates));
+			_miAuras.ToggleType = NativeMenuItemToggleType.CheckBox;
 			_miStartup = Item(() => SetAutostart(!Setup.Autostart));
 			_miStartup.ToggleType = NativeMenuItemToggleType.CheckBox;
 			_miLangAuto = Item(() => SetLanguage("auto"));
@@ -111,7 +116,7 @@ namespace EldoUI.Updater
 				_miStatus, new NativeMenuItemSeparator(),
 				_miOpen, _miCheck, _miSelf, _miAppCheck, _miNotes, new NativeMenuItemSeparator(),
 				_miFolder, _miAddOns, _miSetup, new NativeMenuItemSeparator(),
-				_miAuto, _miStartup, _miLang, new NativeMenuItemSeparator(),
+				_miAuto, _miAuras, _miStartup, _miLang, new NativeMenuItemSeparator(),
 				_miSite, _miExit,
 			};
 			_tray = new TrayIcon { Icon = new WindowIcon(Assets.Logo()), Menu = _menu, ToolTipText = T.S("app"), IsVisible = true };
@@ -125,6 +130,9 @@ namespace EldoUI.Updater
 				else if (string.IsNullOrEmpty(_settings.AddOnsDir)) WatchForGame();
 			};
 			_timer.Start();
+			_auraTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+			_auraTimer.Tick += (s, e) => WatchAuras();
+			_auraTimer.Start();
 
 			ApplyTexts();
 			// The app's own updates are never announced with a notice: the window and menu show them.
@@ -184,6 +192,7 @@ namespace EldoUI.Updater
 			_miAddOns.Header = T.S("menu.addons");
 			_miSetup.Header = T.S("menu.linuxsetup");
 			_miAuto.Header = T.S("menu.auto");
+			_miAuras.Header = T.S("check.auras");
 			_miStartup.Header = T.S("menu.startup");
 			_miLang.Header = T.S("menu.language");
 			_miLangAuto.Header = T.S("menu.lang.auto");
@@ -205,6 +214,7 @@ namespace EldoUI.Updater
 			if (_app != null) _miSelf.Header = T.F("menu.self", _app.Version);
 			_miAddOns.IsEnabled = !string.IsNullOrEmpty(_settings.AddOnsDir);
 			_miAuto.IsChecked = _settings.AutoInstall;
+			_miAuras.IsChecked = _settings.AuraUpdates;
 			_miStartup.IsChecked = Setup.Autostart;
 			_miLangAuto.IsChecked = _settings.Language != "en" && _settings.Language != "da";
 			_miLangEn.IsChecked = _settings.Language == "en";
@@ -335,6 +345,8 @@ namespace EldoUI.Updater
 			Save();
 			UpdateView(r);
 			Announce(r, user, booting);
+			// Without GitHub there is no network for Wago either; the retry covers both.
+			if (r.Outcome != CheckOutcome.Offline) await CheckAuras();
 			await CheckApp(booting);
 			if (booting && r.Outcome != CheckOutcome.Offline && r.Outcome != CheckOutcome.Failed) _boot.Finish();
 			ShowPending();
@@ -355,7 +367,7 @@ namespace EldoUI.Updater
 					_settings.AnnouncedVersion = r.Installed;
 					Save();
 					// At start the install is quiet: the window shows the new version.
-					if (!booting && (!user || !_form.IsVisible)) Notify(T.F("toast.installed.title", r.Installed), T.S("toast.installed.body"));
+					if (!booting && (!user || !_form.IsVisible)) Notify(T.F("toast.installed.title", r.Installed), T.S(r.Install != null && r.Install.Added.Count > 0 ? "toast.installed.restart" : "toast.installed.body"));
 					break;
 				case CheckOutcome.UpdateAvailable:
 					// Each new version is announced once, not on every check.
@@ -396,6 +408,8 @@ namespace EldoUI.Updater
 				LastCheck = _settings.LastCheck,
 				Autostart = Setup.Autostart,
 				AutoInstall = _settings.AutoInstall,
+				AuraUpdates = _settings.AuraUpdates,
+				AuraStatus = AuraText.Status(_settings.AuraUpdates, _auras.Busy, _auras.Last),
 				AppNew = _app != null ? _app.Version : null,
 				AppAt = _app != null ? (DateTime?)_appAt : null,
 				AppBusy = _appBusy,
@@ -419,7 +433,7 @@ namespace EldoUI.Updater
 					case CheckOutcome.UpToDate:
 						v.Kind = StatusKind.Ok; v.Status = T.S("state.uptodate"); break;
 					case CheckOutcome.Installed:
-						v.Kind = StatusKind.Ok; v.Status = T.F("state.installed", r.Installed); break;
+						v.Kind = StatusKind.Ok; v.Status = T.F(r.Install != null && r.Install.Added.Count > 0 ? "state.installed.restart" : "state.installed", r.Installed); break;
 					case CheckOutcome.UpdateAvailable:
 						v.Kind = StatusKind.Info; v.Status = T.F("state.available", r.Latest);
 						v.Action = v.Installed == null ? MainAction.Install : MainAction.Update; break;
@@ -743,6 +757,45 @@ namespace EldoUI.Updater
 			Check(true, false, false, false);
 		}
 
+		/// <summary>
+		/// When aura updates are on: asks Wago about the auras in the game's list and leaves newer versions where EldoUI
+		/// shows them. The player installs them in the game.
+		/// </summary>
+		async Task CheckAuras()
+		{
+			if (!_settings.AuraUpdates || _auras.Busy || string.IsNullOrEmpty(_settings.AddOnsDir)) return;
+			AuraResult r;
+			try
+			{
+				var check = _auras.CheckAsync(_settings, _quit.Token);
+				UpdateView(_last);
+				r = await check;
+			}
+			catch (OperationCanceledException)
+			{
+				return;
+			}
+			UpdateView(_last);
+			if (r.Fresh > 0) Notify(T.F("toast.auras.title", r.Updates), T.S("toast.auras.body"));
+		}
+
+		/// <summary>The game saved a new list (at /reload or logout), so its Check now and new auras get an answer soon.</summary>
+		async void WatchAuras()
+		{
+			if (_engine.Busy || !_auras.ListChanged(_settings)) return;
+			await CheckAuras();
+		}
+
+		async void SetAuraUpdates(bool on)
+		{
+			_settings.AuraUpdates = on;
+			Save();
+			UpdateView(_last);
+			if (on) await CheckAuras();
+			// An EldoUI install may hold the folder for a moment, so not on the window's own thread.
+			else await Task.Run(() => _auras.Clear(_settings.AddOnsDir));
+		}
+
 		void SetAutoInstall(bool on)
 		{
 			_settings.AutoInstall = on;
@@ -785,6 +838,7 @@ namespace EldoUI.Updater
 		{
 			_quit.Cancel();
 			_timer.Stop();
+			_auraTimer.Stop();
 			_tray.IsVisible = false;
 			_tray.Dispose();
 			_form.AllowClose = true;

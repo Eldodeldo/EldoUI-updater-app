@@ -14,6 +14,38 @@ namespace EldoUI.Updater
 {
 	static class SelfTest
 	{
+		/// <summary>Wago with one aura, answered from memory.</summary>
+		sealed class OneAura : IWagoWeb
+		{
+			public System.Threading.Tasks.Task<string> GetWagoAsync(string url, int maxBytes, System.Threading.CancellationToken ct)
+			{
+				return System.Threading.Tasks.Task.FromResult(url.Contains("/api/check?")
+					? "[{\"_id\":\"abc\",\"slug\":\"TestAura\",\"type\":\"WEAKAURA\",\"name\":\"Test \\\"]] aura\",\"version\":6,\"versionString\":\"1.0.5\"}]"
+					: "!WA:2!abc");
+			}
+		}
+
+		/// <summary>The game's aura list answered into the game folder twice, then turned off.</summary>
+		static bool AurasWork(string addOns, string statePath)
+		{
+			string folder = Path.Combine(addOns, AuraUpdates.Folder), data = Path.Combine(folder, AuraUpdates.DataFile);
+			Directory.CreateDirectory(folder);
+			File.WriteAllText(Path.Combine(folder, AuraUpdates.Folder + ".toc"), "## Version: 1");
+			File.WriteAllText(data, AuraUpdates.RenderEmpty());
+			string saved = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(addOns)), "WTF", "Account", "AURAS", "SavedVariables");
+			Directory.CreateDirectory(saved);
+			File.WriteAllText(Path.Combine(saved, AuraUpdates.Folder + ".lua"), "EldoUI_AuraUpdatesDB = {\n[\"format\"] = 1,\n[\"auras\"] = {\n[\"TestAura\"] = 5,\n},\n}\n");
+			var settings = new Settings { AddOnsDir = addOns, AuraUpdates = true };
+			var auras = new AuraUpdates(new OneAura(), statePath, null);
+			var first = auras.CheckAsync(settings, System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+			var again = auras.CheckAsync(settings, System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+			var written = LuaData.Parse(File.ReadAllText(data)).Obj(AuraUpdates.DataName).Obj("auras").Obj("TestAura");
+			bool ok = first.Outcome == AuraOutcome.Checked && first.Fresh == 1 && again.Updates == 1 && again.Fresh == 0
+				&& written.Num("version") == 6 && written.Str("name") == "Test \"]] aura" && written.Str("string") == "!WA:2!abc";
+			auras.Clear(addOns);
+			return ok && File.ReadAllText(data) == AuraUpdates.RenderEmpty() && !File.Exists(statePath);
+		}
+
 		public static int Run(TextWriter output)
 		{
 			string root = Path.Combine(Path.GetTempPath(), "eldoui-updater-selftest-" + Guid.NewGuid().ToString("N").Substring(0, 8));
@@ -72,6 +104,14 @@ namespace EldoUI.Updater
 					var extrasButton = (Button) typeof(MainForm).GetField("_extras", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(form);
 					extrasButton.PerformClick();
 					check(extras == 1, "the extra addons button opens the addons window");
+					var aurasBox = (ECheck) typeof(MainForm).GetField("_auras", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(form);
+					bool? auras = null;
+					form.AuraUpdatesChanged += on => auras = on;
+					form.Render(new ViewState { AuraUpdates = true });
+					form.Render(new ViewState());
+					check(!aurasBox.Checked && auras == null, "aura updates are off until the player turns them on");
+					aurasBox.Checked = true;
+					check(auras == true, "the aura updates choice reaches the updater");
 					form.AllowClose = true;
 					form.Close();
 				}
@@ -145,6 +185,8 @@ namespace EldoUI.Updater
 					check(list.RowHeights.Count == list.Rows.Count && list.RowHeights.All(h => h > 0), "every row is as tall as its text needs");
 					addonsForm.Dispose();
 				}
+
+				check(AurasWork(addOns, Path.Combine(root, "aura-updates.json")), "aura updates from Wago reach the game's folder as plain data, and turning them off empties it");
 
 				string bad = Path.Combine(root, "bad.zip");
 				using (var z = ZipFile.Open(bad, ZipArchiveMode.Create))

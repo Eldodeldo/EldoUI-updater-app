@@ -2,6 +2,16 @@
 
 Each release of the EldoUI Updater. The newest is at the top.
 
+## [1.4.0] - 2026-12-22
+
+### New
+- **Check Wago for updates to my auras**, in the window and the tray menu: the updater asks Wago whether the auras you got from there have a newer version and places the new versions, with the author's change notes, where they show up in both `/wa` and `/eui wa` after a `/reload`. Use the one you like, and choose there which to install. It needs an EldoUI version with aura updates, and works on Windows and Linux.
+- The choice is off until you turn it on, and says what Wago sees: which auras are checked and your IP address, and no account or character name.
+- After you change your auras or ask for a check in the game, one `/reload` is enough for the updater to notice. If Wago cannot be reached, the updates you already have stay as they were.
+
+### Improved
+- When a new EldoUI version brings new addon folders, the updater now says to restart the game instead of `/reload`, because the game only finds new folders when it starts.
+
 ## [1.3.0] - 2026-10-28
 
 ### New

@@ -5,7 +5,8 @@
 A small tray app for Windows and Linux that keeps [EldoUI](https://github.com/Eldodeldo/EldoUI) up to date
 for **WoW: Forever**. When a new EldoUI is released, it installs it in your AddOns folder by itself. Your
 EldoUI settings stay as they are. It can also keep other addons you choose up to date (**Extra addons**),
-and on Linux it helps you install the game itself (**WoW Linux setup**).
+tell EldoUI when an aura you got from Wago has a newer version (**Aura updates**), and on Linux it helps
+you install the game itself (**WoW Linux setup**).
 
 - **Download:** [latest release](https://github.com/Eldodeldo/EldoUI-updater-app/releases/latest):
   `EldoUI-Updater.exe` for Windows, `EldoUI-Updater-x86_64.AppImage` for Linux.
@@ -20,7 +21,8 @@ and on Linux it helps you install the game itself (**WoW Linux setup**).
 2. It finds WoW: Forever by itself (the `_forever_` folder, or `_classic_beta_` during the beta). If it
    cannot, click **Choose folder…** and pick your `_forever_` game folder. Interface/AddOns is created when needed.
 3. That is all. It installs EldoUI if it is missing, and every new version after that. Type `/reload` in
-   the game if it is open.
+   the game if it is open. When a version brings new addon folders, restart the game instead; the updater
+   says so.
 
 Windows SmartScreen may say "Windows protected your PC" the first time while the exe is not code-signed.
 Click **More info → Run anyway**. Every release lists the files' SHA-256 checksums in `SHA256SUMS.txt`, and
@@ -62,7 +64,7 @@ and becomes **Update now** when a newer updater is ready.
 
 Right-click the troll icon: check for updates now, check for an app update (it always tells you what it
 found), what's new, choose the WoW folder, open the AddOns folder, WoW Linux setup (Linux only),
-install updates automatically (on or off), start with Windows or at login (on or off), language (English or
+install updates automatically (on or off), check Wago for updates to my auras (on or off), start with Windows or at login (on or off), language (English or
 Danish), EldoUI on GitHub, and exit.
 
 ## How it updates
@@ -84,18 +86,22 @@ Danish), EldoUI on GitHub, and exit.
 
 - **Sends:** only `GET` requests to GitHub's public API (`api.github.com`) and release downloads from
   `github.com`. For an addon you add from WoWInterface or TukUI, it also asks that site's public version
-  API (`api.mmoui.com`, `api.tukui.org`) for that addon only. No account, no token, no telemetry, nothing
-  about you or your PC.
+  API (`api.mmoui.com`, `api.tukui.org`) for that addon only. When you turn on **Aura updates**, it also
+  asks Wago (`data.wago.io`) about your auras that came from there; Wago then sees which auras are
+  checked and your IP address, as when you open their pages. No account or character name, no token, no
+  telemetry, nothing else about you or your PC.
 - **Reads:** where your games are (Battle.net's settings and installed-games list, the registry on
   Windows, Wine prefixes on Linux), the `.toc` files in AddOns (to show what is installed and what it
   needs), and on Linux, when you open WoW Linux setup, your distribution, glibc version, fonts and free
-  space.
+  space. With **Aura updates** on, also the short list of Wago auras EldoUI saves in the game's `WTF` folder
+  (`SavedVariables/EldoUI_AuraUpdates.lua`), and no other saved settings.
 - **Opens:** pages on `github.com` and the addon publishers' own pages (CurseForge, WoWInterface, TukUI)
   for addons in the catalog. Other external pages are refused.
 - **First start:** a short notice says what the updater does and how to turn its automatic parts off.
 - **Writes:** EldoUI's folders and the folders of addons you chose in AddOns, and its own files (on Linux,
   the installed AppImage is runnable only by your user). WoW Linux setup writes Lightforge's
-  files only when you click its install button (see below).
+  files only when you click its install button (see below). With **Aura updates** on, one data file inside
+  EldoUI's own folder: `EldoUI_AuraUpdates/Data.lua`.
 - **Deletes:** only addon folders you chose to uninstall in **Extra addons** and confirmed, and their saved
   settings only when you ticked the box for them.
 
@@ -126,7 +132,7 @@ bash packaging/linux/build-appimage.sh publish
 ```
 
 `src/Core` holds everything without UI (GitHub answers, versions, checksums, zip checks and install, WoW
-folders, Wine prefixes, settings, the addon catalog, sources and scan) and is what the tests cover, with the
+folders, Wine prefixes, settings, the addon catalog, sources and scan, aura updates) and is what the tests cover, with the
 engine of WoW Linux setup (`src/EldoUI.Updater.Linux/Lightforge.cs`). The catalog is rebuilt with
 `tools/build_catalog.py`, and the notes on what EldoUI does for each addon with `tools/build_coverage.py`
 from the source of each EldoUI release and the reviewed answers in `tools/coverage-review.json`. Both apps take `--selftest` and
@@ -184,6 +190,31 @@ a heading to sort the list by it; the window keeps its size and column widths fo
   to move them to another PC.
 - Updates keep files you added, install into a staging folder first and put the old folders back if
   anything fails; a backup that cannot be put back is kept, not deleted.
+
+## Aura updates
+
+An addon cannot reach the internet, so EldoUI cannot see by itself that an aura you got from
+[Wago](https://wago.io) has a newer version. Tick **Check Wago for updates to my auras** (window or tray
+menu) and the updater looks for you. It is off until you turn it on, and it needs an EldoUI version with
+aura updates; with an older one the window says so.
+
+1. EldoUI saves a list of your auras in `/wa` and `/eui wa` that came from Wago, only their Wago addresses
+   and versions. It works the same with EldoUI's own aura engine and with a separate aura addon. The game writes
+   that list to disk at `/reload` and when you log out.
+2. The updater asks Wago for the newest version of each one: when it starts, every three hours, and within
+   about ten seconds after the game saved a changed list (at most once a minute).
+3. Newer versions are placed in EldoUI's own `EldoUI_AuraUpdates` folder, with the author's change notes.
+   Type `/reload`, and they wait in both `/wa` and `/eui wa`. Use the one you like.
+4. **You choose in the game** which ones to install. The updater never changes an aura.
+
+- An aura update is text for the game, not a program or an addon, and Wago publishes no checksum for it. The
+  updater takes only text in the form of an aura string, writes it so that it can never run as code, and
+  EldoUI installs it only after you accept it. Addons and programs still need a matching checksum.
+- If Wago cannot be reached, asks the updater to wait or sends something unexpected, the list you already
+  have stays as it was. Private auras and auras removed from Wago are left out.
+- Turn it off and the updater empties the file again and asks Wago nothing more.
+
+Wago is a separate website by its own authors. The updater is not made by or affiliated with Wago.
 
 ## WoW Linux setup
 

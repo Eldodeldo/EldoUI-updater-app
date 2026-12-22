@@ -26,6 +26,7 @@ namespace EldoUI.Updater
 				Tuple.Create("installing", new ViewState { Installed = "0.7.0000", Latest = "0.7.0002", Folder = @"C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns", LastCheck = DateTime.UtcNow, Kind = StatusKind.Busy, Status = "state.installing", Busy = true, Autostart = true, AutoInstall = true }),
 				Tuple.Create("nofolder", new ViewState { Latest = "0.7.0002", Kind = StatusKind.Warn, Status = "state.nofolder", Action = MainAction.ChooseFolder, Autostart = true, AutoInstall = true }),
 				Tuple.Create("appupdate", new ViewState { Installed = "0.7.0002", Latest = "0.7.0002", Folder = @"C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns", LastCheck = DateTime.UtcNow.AddMinutes(-3), Kind = StatusKind.Ok, Status = "state.uptodate", Autostart = true, AutoInstall = true, AppNew = "9.9.9", AppAt = DateTime.UtcNow.AddHours(23.5) }),
+				Tuple.Create("auras", new ViewState { Installed = "0.7.0002", Latest = "0.7.0002", Folder = @"C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns", LastCheck = DateTime.UtcNow.AddMinutes(-12), Kind = StatusKind.Ok, Status = "state.uptodate", Autostart = true, AutoInstall = true, AuraUpdates = true }),
 				Tuple.Create("failed", new ViewState { Installed = "0.7.0000", Latest = "0.7.0002", Folder = @"C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns", LastCheck = DateTime.UtcNow.AddMinutes(-1), Kind = StatusKind.Error, Status = "state.failed", Autostart = false, AutoInstall = true }),
 				Tuple.Create("unverified", new ViewState { Installed = "0.7.0000", Latest = "0.7.0002", Folder = @"C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns", LastCheck = DateTime.UtcNow.AddMinutes(-1), Kind = StatusKind.Error, Status = "state.unverified", Autostart = false, AutoInstall = true }),
 			};
@@ -42,6 +43,7 @@ namespace EldoUI.Updater
 					using (var form = new MainForm(Assets.Icon(false), Assets.Logo()) { StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), ShowInTaskbar = false })
 					{
 						form.Show();
+						if (v.AuraUpdates) v.AuraStatus = AuraText.Status(true, false, new AuraResult { Outcome = AuraOutcome.Checked, Auras = 12, Updates = 2 });
 						form.Render(v);
 						Capture(form, Path.Combine(dir, "window-" + st.Item1 + "-" + lang + ".png"));
 						form.AllowClose = true;
