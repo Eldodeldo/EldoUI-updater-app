@@ -86,13 +86,13 @@ Danish), EldoUI on GitHub, and exit.
 - **Sends:** only `GET` requests to GitHub's public API (`api.github.com`) and release downloads from
   `github.com`. For an addon you add from WoWInterface or TukUI, it also asks that site's public version
   API (`api.mmoui.com`, `api.tukui.org`) for that addon only. When you turn on **Aura updates**, it also
-  asks Wago (`data.wago.io`) about the auras in EldoUI that came from Wago; Wago then sees which auras are
+  asks Wago (`data.wago.io`) about your auras that came from there; Wago then sees which auras are
   checked and your IP address, as when you open their pages. No account or character name, no token, no
   telemetry, nothing else about you or your PC.
 - **Reads:** where your games are (Battle.net's settings and installed-games list, the registry on
   Windows, Wine prefixes on Linux), the `.toc` files in AddOns (to show what is installed and what it
   needs), and on Linux, when you open WoW Linux setup, your distribution, glibc version, fonts and free
-  space. With **Aura updates** on, also the list of Wago auras EldoUI saves in the game's `WTF` folder
+  space. With **Aura updates** on, also the short list of Wago auras EldoUI saves in the game's `WTF` folder
   (`SavedVariables/EldoUI_AuraUpdates.lua`), and no other saved settings.
 - **Opens:** pages on `github.com` and the addon publishers' own pages (CurseForge, WoWInterface, TukUI)
   for addons in the catalog. Other external pages are refused.
@@ -197,12 +197,13 @@ An addon cannot reach the internet, so EldoUI cannot see by itself that an aura 
 menu) and the updater looks for you. It is off until you turn it on, and it needs an EldoUI version with
 aura updates; with an older one the window says so.
 
-1. EldoUI saves a list of your auras from Wago. The game writes that list to disk at `/reload` and when you
-   log out.
+1. EldoUI saves a list of the auras in your `/wa` window that came from Wago, only their Wago addresses and
+   versions. It works the same with EldoUI's own aura engine and with a separate aura addon. The game writes
+   that list to disk at `/reload` and when you log out.
 2. The updater asks Wago for the newest version of each one: when it starts, every three hours, and within
    about ten seconds after the game saved a changed list (at most once a minute).
 3. Newer versions are placed in EldoUI's own `EldoUI_AuraUpdates` folder, with the author's change notes.
-   Type `/reload` and EldoUI lists them.
+   Type `/reload`, and they wait at the top of the list in `/wa`.
 4. **You choose in the game** which ones to install. The updater never changes an aura.
 
 - An aura update is text for the game, not a program or an addon, and Wago publishes no checksum for it. The
