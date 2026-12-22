@@ -9,6 +9,9 @@ Each release of the EldoUI Updater. The newest is at the top.
 - The choice is off until you turn it on, and says what Wago sees: which auras are checked and your IP address, and no account or character name.
 - After you change your auras or ask for a check in the game, one `/reload` is enough for the updater to notice. If Wago cannot be reached, the updates you already have stay as they were.
 
+### Improved
+- When a new EldoUI version brings new addon folders, the updater now says to restart the game instead of `/reload`, because the game only finds new folders when it starts.
+
 ## [1.3.0] - 2026-10-28
 
 ### New

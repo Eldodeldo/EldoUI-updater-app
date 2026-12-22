@@ -21,6 +21,8 @@ namespace EldoUI.Updater.Core
 		public string Version;
 		public List<string> Folders = new List<string>();
 		public List<string> Removed = new List<string>();
+		/// <summary>Folders that were not in AddOns before. The game only finds those when it starts, not at /reload.</summary>
+		public List<string> Added = new List<string>();
 	}
 
 	public static class AddonInstaller
@@ -130,6 +132,7 @@ namespace EldoUI.Updater.Core
 					placed.Add(f);
 				}
 				result.Removed = remove.Where(moved.Contains).ToList();
+				result.Added = result.Folders.Where(f => !moved.Contains(f)).ToList();
 				moved.Clear();
 				return result;
 			}

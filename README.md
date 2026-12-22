@@ -21,7 +21,8 @@ you install the game itself (**WoW Linux setup**).
 2. It finds WoW: Forever by itself (the `_forever_` folder, or `_classic_beta_` during the beta). If it
    cannot, click **Choose folder…** and pick your `_forever_` game folder. Interface/AddOns is created when needed.
 3. That is all. It installs EldoUI if it is missing, and every new version after that. Type `/reload` in
-   the game if it is open.
+   the game if it is open. When a version brings new addon folders, restart the game instead; the updater
+   says so.
 
 Windows SmartScreen may say "Windows protected your PC" the first time while the exe is not code-signed.
 Click **More info → Run anyway**. Every release lists the files' SHA-256 checksums in `SHA256SUMS.txt`, and

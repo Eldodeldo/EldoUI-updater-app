@@ -321,7 +321,7 @@ namespace EldoUI.Updater
 					Save();
 					// At start the install is quiet: the window shows the new version.
 					if (!booting && (!user || !_form.Visible))
-						Toast(T.F("toast.installed.title", r.Installed), T.S("toast.installed.body"), ToolTipIcon.Info, "open");
+						Toast(T.F("toast.installed.title", r.Installed), T.S(r.Install != null && r.Install.Added.Count > 0 ? "toast.installed.restart" : "toast.installed.body"), ToolTipIcon.Info, "open");
 					break;
 				case CheckOutcome.UpdateAvailable:
 					// Each new version is announced once, not on every check.
@@ -387,7 +387,7 @@ namespace EldoUI.Updater
 					case CheckOutcome.UpToDate:
 						v.Kind = StatusKind.Ok; v.Status = T.S("state.uptodate"); break;
 					case CheckOutcome.Installed:
-						v.Kind = StatusKind.Ok; v.Status = T.F("state.installed", r.Installed); break;
+						v.Kind = StatusKind.Ok; v.Status = T.F(r.Install != null && r.Install.Added.Count > 0 ? "state.installed.restart" : "state.installed", r.Installed); break;
 					case CheckOutcome.UpdateAvailable:
 						v.Kind = StatusKind.Info; v.Status = T.F("state.available", r.Latest);
 						v.Action = v.Installed == null ? MainAction.Install : MainAction.Update; break;
