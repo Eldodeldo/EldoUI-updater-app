@@ -2,7 +2,7 @@
 
 Each release of the EldoUI Updater. The newest is at the top.
 
-## [1.4.0] - Unreleased
+## [1.4.0] - 2026-12-22
 
 ### New
 - **Check Wago for updates to my auras**, in the window and the tray menu: the updater asks Wago whether the auras you got from there have a newer version and places the new versions, with the author's change notes, where they show up in `/wa` after a `/reload`. You choose there which to install. It needs an EldoUI version with aura updates, and works on Windows and Linux.
